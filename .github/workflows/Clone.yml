@@ -1,0 +1,39 @@
+
+name: Clone Branch to Another Repo
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Source branch
+        required: true
+        default: main
+      target_branch:
+        description: Destination branch
+        required: true
+        default: main
+
+jobs:
+  clone:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          fetch-depth: 0
+
+      - name: Push to destination
+        env:
+          TARGET_REPO: KT-Gameplay/K-Slice.assets
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add destination \
+            "https://github.com/${TARGET_REPO}.git"
+
+          git push destination \
+            "HEAD:refs/heads/${TARGET_BRANCH}" --force
