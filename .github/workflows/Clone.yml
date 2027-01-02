@@ -1,5 +1,4 @@
-
-name: Clone Branch to Another Repo
+name: Clone Branch to Assets Repo
 
 on:
   workflow_dispatch:
@@ -7,11 +6,14 @@ on:
       source_branch:
         description: Source branch
         required: true
-        default: main
+        default: array-schema
       target_branch:
         description: Destination branch
         required: true
         default: main
+
+permissions:
+  contents: read
 
 jobs:
   clone:
@@ -24,16 +26,25 @@ jobs:
           ref: ${{ inputs.source_branch }}
           fetch-depth: 0
 
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: KT-Gameplay
+          repositories: K-Slice.assets
+
       - name: Push to destination
         env:
-          TARGET_REPO: KT-Gameplay/K-Slice.assets
+          TOKEN: ${{ steps.app-token.outputs.token }}
           TARGET_BRANCH: ${{ inputs.target_branch }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git remote add destination \
-            "https://github.com/${TARGET_REPO}.git"
+            https://x-access-token:${TOKEN}@github.com/KT-Gameplay/K-Slice.assets.git
 
           git push destination \
-            "HEAD:refs/heads/${TARGET_BRANCH}" --force
+            HEAD:refs/heads/${TARGET_BRANCH} --force
