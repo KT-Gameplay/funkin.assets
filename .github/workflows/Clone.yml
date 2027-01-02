@@ -1,50 +1,62 @@
-name: Clone Branch to Assets Repo
+name: Clone Branch From Another Repository
 
 on:
   workflow_dispatch:
     inputs:
+      source_repository:
+        description: 'Source repository (owner/repo)'
+        required: true
+        type: string
+
       source_branch:
-        description: Source branch
+        description: 'Branch to clone'
         required: true
-        default: array-schema
+        default: 'main'
+        type: string
+
       target_branch:
-        description: Destination branch
+        description: 'Branch to create/update in this repository'
         required: true
-        default: main
+        default: 'main'
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  clone:
+  clone-branch:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.source_branch }}
-          fetch-depth: 0
-
-      - name: Generate GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          owner: KT-Gameplay
-          repositories: K-Slice.assets
-
-      - name: Push to destination
+      - name: Clone source repository branch
         env:
-          TOKEN: ${{ steps.app-token.outputs.token }}
+          SOURCE_REPOSITORY: ${{ inputs.source_repository }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: |
+          set -euo pipefail
+
+          git clone \
+            --branch "$SOURCE_BRANCH" \
+            --single-branch \
+            "https://github.com/${SOURCE_REPOSITORY}.git" \
+            source
+
+      - name: Push branch to current repository
+        env:
+          GH_TOKEN: ${{ github.token }}
           TARGET_BRANCH: ${{ inputs.target_branch }}
         run: |
+          set -euo pipefail
+
+          cd source
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          git remote remove origin
+
           git remote add destination \
-            https://x-access-token:${TOKEN}@github.com/KT-Gameplay/K-Slice.assets.git
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 
           git push destination \
-            HEAD:refs/heads/${TARGET_BRANCH} --force
+            "HEAD:refs/heads/${TARGET_BRANCH}" --force
